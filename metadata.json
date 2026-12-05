@@ -1,0 +1,6 @@
+{
+  "name": "Kaveri Snacks ERP — Order-to-Audit System",
+  "description": "Order-to-Audit manufacturing ERP for a South Indian snacks company managing sales orders, production BOM variance, inventory ledger, GST billing, payments, and audit reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

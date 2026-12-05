@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL HELPERS
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'tamilarasan88131@gmail.com'
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION HELPERS
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isNonEmptyString(data.email, 200)
+        && isNonEmptyString(data.displayName, 120)
+        && data.role == 'operator'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['ownerId', 'companyName', 'companyState', 'companyGstin', 'companyAddress', 'seededBenchmark', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'companyName', 'companyState', 'companyGstin', 'companyAddress', 'seededBenchmark', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isNonEmptyString(data.companyName, 120)
+        && isNonEmptyString(data.companyState, 60)
+        && isNonEmptyString(data.companyGstin, 20)
+        && isNonEmptyString(data.companyAddress, 250)
+        && data.seededBenchmark is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['ownerId', 'sku', 'name', 'unit', 'weightGrams', 'sellingPrice', 'gstRate', 'openingStock', 'currentStock', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sku', 'name', 'unit', 'weightGrams', 'sellingPrice', 'gstRate', 'openingStock', 'currentStock', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.sku) && data.sku.size() <= 40
+        && isNonEmptyString(data.name, 100)
+        && data.unit in ['packets', 'boxes', 'kg']
+        && data.weightGrams is number && data.weightGrams > 0
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.gstRate is number && data.gstRate >= 0 && data.gstRate <= 28
+        && data.openingStock is number && data.openingStock >= 0
+        && data.currentStock is number && data.currentStock >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data) {
+      return data.keys().hasAll(['ownerId', 'code', 'name', 'category', 'unit', 'unitCost', 'openingStock', 'currentStock', 'reorderLevel', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'name', 'category', 'unit', 'unitCost', 'openingStock', 'currentStock', 'reorderLevel', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.code) && data.code.size() <= 40
+        && isNonEmptyString(data.name, 100)
+        && data.category in ['raw_material', 'packaging']
+        && data.unit in ['kg', 'litres', 'pcs']
+        && data.unitCost is number && data.unitCost >= 0
+        && data.openingStock is number && data.openingStock >= 0
+        && data.currentStock is number && data.currentStock >= 0
+        && data.reorderLevel is number && data.reorderLevel >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBom(data) {
+      return data.keys().hasAll(['ownerId', 'productId', 'productName', 'expectedOutput', 'items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'productId', 'productName', 'expectedOutput', 'items', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.productId)
+        && isNonEmptyString(data.productName, 100)
+        && data.expectedOutput is number && data.expectedOutput > 0
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 15
+        && data.items[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll(['ownerId', 'code', 'name', 'customerType', 'state', 'gstin', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'name', 'customerType', 'state', 'gstin', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.code) && data.code.size() <= 40
+        && isNonEmptyString(data.name, 120)
+        && data.customerType in ['Retailer', 'Distributor']
+        && isNonEmptyString(data.state, 60)
+        && isNonEmptyString(data.gstin, 20)
+        && isNonEmptyString(data.phone, 25)
+        && isNonEmptyString(data.address, 250)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['ownerId', 'referenceNo', 'materialId', 'materialName', 'unit', 'supplierName', 'quantity', 'unitPrice', 'totalAmount', 'purchaseDate', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'referenceNo', 'materialId', 'materialName', 'unit', 'supplierName', 'quantity', 'unitPrice', 'totalAmount', 'purchaseDate', 'notes', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.referenceNo) && data.referenceNo.size() <= 40
+        && isValidId(data.materialId)
+        && isNonEmptyString(data.materialName, 100)
+        && data.unit in ['kg', 'litres', 'pcs']
+        && isNonEmptyString(data.supplierName, 120)
+        && data.quantity is number && data.quantity > 0
+        && data.unitPrice is number && data.unitPrice >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && isNonEmptyString(data.purchaseDate, 30)
+        && isOptionalString(data.notes, 250)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProductionRun(data) {
+      return data.keys().hasAll(['ownerId', 'batchNo', 'productId', 'productName', 'bomId', 'plannedOutput', 'actualGoodOutput', 'damagedPouches', 'cartonsUsed', 'yieldVariancePct', 'hasVarianceAlert', 'labourCost', 'gasPowerCost', 'materialCost', 'totalBatchCost', 'costPerPacket', 'materialsUsed', 'runDate', 'status', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'batchNo', 'productId', 'productName', 'bomId', 'plannedOutput', 'actualGoodOutput', 'damagedPouches', 'cartonsUsed', 'yieldVariancePct', 'hasVarianceAlert', 'labourCost', 'gasPowerCost', 'materialCost', 'totalBatchCost', 'costPerPacket', 'materialsUsed', 'runDate', 'status', 'notes', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.batchNo) && data.batchNo.size() <= 40
+        && isValidId(data.productId)
+        && isNonEmptyString(data.productName, 100)
+        && isValidId(data.bomId)
+        && data.plannedOutput is number && data.plannedOutput > 0
+        && data.actualGoodOutput is number && data.actualGoodOutput >= 0
+        && data.damagedPouches is number && data.damagedPouches >= 0
+        && data.cartonsUsed is number && data.cartonsUsed >= 0
+        && data.yieldVariancePct is number
+        && data.hasVarianceAlert is bool
+        && data.labourCost is number && data.labourCost >= 0
+        && data.gasPowerCost is number && data.gasPowerCost >= 0
+        && data.materialCost is number && data.materialCost >= 0
+        && data.totalBatchCost is number && data.totalBatchCost >= 0
+        && data.costPerPacket is number && data.costPerPacket >= 0
+        && data.materialsUsed is list && data.materialsUsed.size() >= 1 && data.materialsUsed.size() <= 15
+        && data.materialsUsed[0] is map
+        && isNonEmptyString(data.runDate, 30)
+        && data.status == 'completed'
+        && isOptionalString(data.notes, 250)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSalesOrder(data) {
+      return data.keys().hasAll(['ownerId', 'orderNo', 'customerId', 'customerName', 'customerState', 'productId', 'productName', 'quantity', 'unitPrice', 'subtotal', 'gstRate', 'cgst', 'sgst', 'igst', 'totalAmount', 'status', 'shortageQty', 'orderDate', 'invoiceId', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'orderNo', 'customerId', 'customerName', 'customerState', 'productId', 'productName', 'quantity', 'unitPrice', 'subtotal', 'gstRate', 'cgst', 'sgst', 'igst', 'totalAmount', 'status', 'shortageQty', 'orderDate', 'invoiceId', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.orderNo) && data.orderNo.size() <= 40
+        && isValidId(data.customerId)
+        && isNonEmptyString(data.customerName, 120)
+        && isNonEmptyString(data.customerState, 60)
+        && isValidId(data.productId)
+        && isNonEmptyString(data.productName, 100)
+        && data.quantity is number && data.quantity > 0
+        && data.unitPrice is number && data.unitPrice >= 0
+        && data.subtotal is number && data.subtotal >= 0
+        && data.gstRate is number && data.gstRate >= 0
+        && data.cgst is number && data.cgst >= 0
+        && data.sgst is number && data.sgst >= 0
+        && data.igst is number && data.igst >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.status in ['pending', 'approved', 'dispatched', 'rejected', 'insufficient_stock']
+        && data.shortageQty is number && data.shortageQty >= 0
+        && isNonEmptyString(data.orderDate, 30)
+        && isOptionalString(data.invoiceId, 128)
+        && isOptionalString(data.notes, 250)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['ownerId', 'invoiceNo', 'orderId', 'orderNo', 'customerId', 'customerName', 'customerState', 'customerGstin', 'productName', 'quantity', 'unitPrice', 'subtotal', 'gstRate', 'cgst', 'sgst', 'igst', 'totalAmount', 'paidAmount', 'outstandingAmount', 'paymentStatus', 'invoiceDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'invoiceNo', 'orderId', 'orderNo', 'customerId', 'customerName', 'customerState', 'customerGstin', 'productName', 'quantity', 'unitPrice', 'subtotal', 'gstRate', 'cgst', 'sgst', 'igst', 'totalAmount', 'paidAmount', 'outstandingAmount', 'paymentStatus', 'invoiceDate', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.invoiceNo) && data.invoiceNo.size() <= 40
+        && isValidId(data.orderId)
+        && isValidId(data.orderNo) && data.orderNo.size() <= 40
+        && isValidId(data.customerId)
+        && isNonEmptyString(data.customerName, 120)
+        && isNonEmptyString(data.customerState, 60)
+        && isNonEmptyString(data.customerGstin, 20)
+        && isNonEmptyString(data.productName, 100)
+        && data.quantity is number && data.quantity > 0
+        && data.unitPrice is number && data.unitPrice >= 0
+        && data.subtotal is number && data.subtotal >= 0
+        && data.gstRate is number && data.gstRate >= 0
+        && data.cgst is number && data.cgst >= 0
+        && data.sgst is number && data.sgst >= 0
+        && data.igst is number && data.igst >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.paidAmount is number && data.paidAmount >= 0
+        && data.outstandingAmount is number && data.outstandingAmount >= 0
+        && data.paymentStatus in ['unpaid', 'partial', 'paid']
+        && isNonEmptyString(data.invoiceDate, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['ownerId', 'receiptNo', 'invoiceId', 'invoiceNo', 'customerId', 'customerName', 'amount', 'paymentMode', 'referenceNo', 'paymentDate', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'receiptNo', 'invoiceId', 'invoiceNo', 'customerId', 'customerName', 'amount', 'paymentMode', 'referenceNo', 'paymentDate', 'notes', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.receiptNo) && data.receiptNo.size() <= 40
+        && isValidId(data.invoiceId)
+        && isValidId(data.invoiceNo) && data.invoiceNo.size() <= 40
+        && isValidId(data.customerId)
+        && isNonEmptyString(data.customerName, 120)
+        && data.amount is number && data.amount > 0
+        && data.paymentMode in ['NEFT', 'UPI', 'Cash', 'Cheque']
+        && isNonEmptyString(data.referenceNo, 60)
+        && isNonEmptyString(data.paymentDate, 30)
+        && isOptionalString(data.notes, 250)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['ownerId', 'referenceNo', 'transactionType', 'itemCategory', 'itemId', 'itemName', 'unit', 'quantityChange', 'balanceAfter', 'remarks', 'movementDate', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'referenceNo', 'transactionType', 'itemCategory', 'itemId', 'itemName', 'unit', 'quantityChange', 'balanceAfter', 'remarks', 'movementDate', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.referenceNo) && data.referenceNo.size() <= 40
+        && data.transactionType in ['opening', 'purchase', 'production_consume', 'production_output', 'sales_dispatch', 'wastage']
+        && data.itemCategory in ['raw_material', 'packaging', 'finished_good']
+        && isValidId(data.itemId)
+        && isNonEmptyString(data.itemName, 100)
+        && isNonEmptyString(data.unit, 20)
+        && data.quantityChange is number
+        && data.balanceAfter is number && data.balanceAfter >= 0
+        && isOptionalString(data.remarks, 250)
+        && isNonEmptyString(data.movementDate, 30)
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTIONS
+    // =========================================================================
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isAdmin() || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])))
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && (isOwner(existing().ownerId) || isAdmin() || request.auth.uid == workspaceId);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(workspaceId) && request.auth.uid == workspaceId
+        && isValidWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'companyState', 'companyGstin', 'companyAddress', 'seededBenchmark', 'updatedAt'])))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(workspaceId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(productId)
+        && isValidProduct(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sellingPrice', 'gstRate', 'weightGrams', 'unit', 'updatedAt'])
+        )))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(productId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /materials/{materialId} {
+      allow get: if isSignedIn() && isValidId(materialId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(materialId)
+        && isValidMaterial(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'unitCost', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unitCost', 'reorderLevel', 'category', 'unit', 'updatedAt'])
+        )))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(materialId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /boms/{bomId} {
+      allow get: if isSignedIn() && isValidId(bomId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(bomId)
+        && isValidBom(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isVerifiedUser() && isValidId(bomId)
+        && isValidBom(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'expectedOutput', 'items', 'updatedAt'])))
+        && incoming().ownerId == existing().ownerId
+        && incoming().productId == existing().productId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(bomId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && (isAdmin() || (isOwner(existing().ownerId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'customerType', 'state', 'gstin', 'phone', 'address', 'updatedAt'])))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(customerId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && isValidId(purchaseId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(purchaseId)
+        && isValidPurchase(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/materials/$(incoming().materialId));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(purchaseId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /productionRuns/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(runId)
+        && isValidProductionRun(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && existsAfter(/databases/$(database)/documents/boms/$(incoming().bomId));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(runId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /salesOrders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(orderId)
+        && isValidSalesOrder(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId));
+      allow update: if isVerifiedUser() && isValidId(orderId)
+        && isValidSalesOrder(incoming())
+        && (isAdmin() || (
+          isOwner(existing().ownerId)
+          && existing().status != 'dispatched'
+          && existing().status != 'rejected'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'shortageQty', 'invoiceId', 'notes', 'updatedAt'])
+        ))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(orderId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/salesOrders/$(incoming().orderId))
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId));
+      allow update: if isVerifiedUser() && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && (isAdmin() || (
+          isOwner(existing().ownerId)
+          && existing().paymentStatus != 'paid'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'outstandingAmount', 'paymentStatus', 'updatedAt'])
+        ))
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isVerifiedUser() && isValidId(invoiceId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/invoices/$(incoming().invoiceId))
+        && existsAfter(/databases/$(database)/documents/customers/$(incoming().customerId));
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(paymentId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /stockMovements/{movementId} {
+      allow get: if isSignedIn() && isValidId(movementId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(movementId)
+        && isValidStockMovement(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(movementId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

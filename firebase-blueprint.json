@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator profile without self-assigned admin privileges",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["operator"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "Company workspace settings and benchmark seed sentinel",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyState": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "companyGstin": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "companyAddress": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "seededBenchmark": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyName", "companyState", "companyGstin", "companyAddress", "seededBenchmark", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Finished snack SKU manufactured and sold",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "unit": { "type": "string", "enum": ["packets", "boxes", "kg"] },
+        "weightGrams": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "openingStock": { "type": "number" },
+        "currentStock": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sku", "name", "unit", "weightGrams", "sellingPrice", "gstRate", "openingStock", "currentStock", "createdAt", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Raw material or packaging item used in production",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["raw_material", "packaging"] },
+        "unit": { "type": "string", "enum": ["kg", "litres", "pcs"] },
+        "unitCost": { "type": "number" },
+        "openingStock": { "type": "number" },
+        "currentStock": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "category", "unit", "unitCost", "openingStock", "currentStock", "reorderLevel", "createdAt", "updatedAt"]
+    },
+    "Bom": {
+      "title": "Bom",
+      "description": "Bill of Materials configuration for a finished product batch",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "expectedOutput": { "type": "number" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "productId", "productName", "expectedOutput", "items", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "B2B customer record with GST state for intra/interstate tax calculation",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerType": { "type": "string", "enum": ["Retailer", "Distributor"] },
+        "state": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "gstin": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 25 },
+        "address": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "customerType", "state", "gstin", "phone", "address", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Raw material or packaging inward purchase entry",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "materialName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "unit": { "type": "string", "enum": ["kg", "litres", "pcs"] },
+        "supplierName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "purchaseDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "referenceNo", "materialId", "materialName", "unit", "supplierName", "quantity", "unitPrice", "totalAmount", "purchaseDate", "notes", "createdAt"]
+    },
+    "ProductionRun": {
+      "title": "ProductionRun",
+      "description": "Production batch run with planned vs actual consumption and variance flags",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "bomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plannedOutput": { "type": "number" },
+        "actualGoodOutput": { "type": "number" },
+        "damagedPouches": { "type": "number" },
+        "cartonsUsed": { "type": "number" },
+        "yieldVariancePct": { "type": "number" },
+        "hasVarianceAlert": { "type": "boolean" },
+        "labourCost": { "type": "number" },
+        "gasPowerCost": { "type": "number" },
+        "materialCost": { "type": "number" },
+        "totalBatchCost": { "type": "number" },
+        "costPerPacket": { "type": "number" },
+        "materialsUsed": { "type": "array" },
+        "runDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "status": { "type": "string", "enum": ["completed"] },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "batchNo", "productId", "productName", "bomId", "plannedOutput", "actualGoodOutput", "damagedPouches", "cartonsUsed", "yieldVariancePct", "hasVarianceAlert", "labourCost", "gasPowerCost", "materialCost", "totalBatchCost", "costPerPacket", "materialsUsed", "runDate", "status", "notes", "createdAt"]
+    },
+    "SalesOrder": {
+      "title": "SalesOrder",
+      "description": "Customer sales order with stock check and admin approval lifecycle",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerState": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "cgst": { "type": "number" },
+        "sgst": { "type": "number" },
+        "igst": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "dispatched", "rejected", "insufficient_stock"] },
+        "shortageQty": { "type": "number" },
+        "orderDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "orderNo", "customerId", "customerName", "customerState", "productId", "productName", "quantity", "unitPrice", "subtotal", "gstRate", "cgst", "sgst", "igst", "totalAmount", "status", "shortageQty", "orderDate", "invoiceId", "notes", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "GST tax invoice generated upon order dispatch",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerState": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "customerGstin": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "productName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "cgst": { "type": "number" },
+        "sgst": { "type": "number" },
+        "igst": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "outstandingAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "partial", "paid"] },
+        "invoiceDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNo", "orderId", "orderNo", "customerId", "customerName", "customerState", "customerGstin", "productName", "quantity", "unitPrice", "subtotal", "gstRate", "cgst", "sgst", "igst", "totalAmount", "paidAmount", "outstandingAmount", "paymentStatus", "invoiceDate", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Customer payment receipt applied against a GST invoice",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "enum": ["NEFT", "UPI", "Cash", "Cheque"] },
+        "referenceNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "paymentDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "receiptNo", "invoiceId", "invoiceNo", "customerId", "customerName", "amount", "paymentMode", "referenceNo", "paymentDate", "notes", "createdAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable inventory ledger record with transaction reference",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceNo": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transactionType": { "type": "string", "enum": ["opening", "purchase", "production_consume", "production_output", "sales_dispatch", "wastage"] },
+        "itemCategory": { "type": "string", "enum": ["raw_material", "packaging", "finished_good"] },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "quantityChange": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "remarks": { "type": "string", "maxLength": 250 },
+        "movementDate": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "referenceNo", "transactionType", "itemCategory", "itemId", "itemName", "unit", "quantityChange", "balanceAfter", "remarks", "movementDate", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile documents keyed by auth UID"
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConfig" },
+      "description": "Company workspace configuration and seed flag keyed by owner UID"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Finished goods products"
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Raw materials and packaging stock"
+    },
+    "/boms/{bomId}": {
+      "schema": { "$ref": "#/entities/Bom" },
+      "description": "Bill of Materials definitions"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer master records"
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Material purchase records"
+    },
+    "/productionRuns/{runId}": {
+      "schema": { "$ref": "#/entities/ProductionRun" },
+      "description": "Production batch execution and variance records"
+    },
+    "/salesOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/SalesOrder" },
+      "description": "Customer sales orders"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "GST tax invoices"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Invoice payment receipts"
+    },
+    "/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Stock movement audit ledger"
+    }
+  }
+}
